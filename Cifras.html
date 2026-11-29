@@ -1,0 +1,561 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Cifras</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+/* Layout: una sola columna de móvil, tablero táctil con fichas grandes arrastrables o tocables */
+:root{
+  --bg:#eef1f4; --surface:#ffffff; --fg:#1b2430; --muted:#5d6b7a; --line:#d5dce3;
+  --num:#1f5f8b; --num-fg:#ffffff; --op:#e0900a; --op-fg:#1b1405; --res:#1e7f55;
+  --used:#d9dfe5; --used-fg:#8b97a3; --slot:#ffffff; --slot-fill:#e2eef7; --hover:#ffefb8;
+  --danger:#c0392b; --ok:#1e7f55;
+  --font-display:'Space Grotesk',system-ui,sans-serif; --font-body:Inter,system-ui,-apple-system,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11161c; --surface:#1a2129; --fg:#e8edf2; --muted:#9aa7b4; --line:#2e3a46;
+    --num:#2f79ad; --num-fg:#ffffff; --op:#e8a317; --op-fg:#1a1200; --res:#23865a;
+    --used:#26303a; --used-fg:#6d7a87; --slot:#141b22; --slot-fill:#1d2c3a; --hover:#4a3d12;
+    --danger:#ff8070; --ok:#4cc58a; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11161c; --surface:#1a2129; --fg:#e8edf2; --muted:#9aa7b4; --line:#2e3a46;
+  --num:#2f79ad; --num-fg:#ffffff; --op:#e8a317; --op-fg:#1a1200; --res:#23865a;
+  --used:#26303a; --used-fg:#6d7a87; --slot:#141b22; --slot-fill:#1d2c3a; --hover:#4a3d12;
+  --danger:#ff8070; --ok:#4cc58a; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--fg); font-family:var(--font-body); font-size:16px; line-height:1.4;
+  margin:0; padding-block:12px 32px;
+  padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px));
+  -webkit-tap-highlight-color:transparent; -webkit-text-size-adjust:100%;
+}
+.app{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1,h2{font-family:var(--font-display);margin:0;text-wrap:balance}
+h1{font-size:34px;letter-spacing:.02em}
+.sub{margin:2px 0 0;color:var(--muted);font-size:14px}
+.label{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+button,input{font-family:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--op);outline-offset:2px}
+.btn{min-height:46px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:600;font-size:15px;cursor:pointer;touch-action:manipulation}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.primary{background:var(--num);color:var(--num-fg);border-color:transparent;font-size:17px;min-height:52px}
+.btn.step{min-width:46px;padding:0;font-size:20px}
+.row-flex{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.grow{flex:1}
+
+/* Selección de números */
+.pick{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.pick button{height:50px;border:0;border-radius:10px;background:var(--slot-fill);font-family:var(--font-display);font-size:21px;font-weight:700;cursor:pointer;touch-action:manipulation}
+.pick button.big{background:var(--op);color:var(--op-fg)}
+.pick button:disabled{opacity:.35}
+.chosen{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:12px}
+.cslot{height:50px;border-radius:10px;border:1.5px dashed var(--line);display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-size:21px;font-weight:700;color:var(--muted);cursor:pointer;touch-action:manipulation;background:transparent}
+.cslot.on{border:0;background:var(--num);color:var(--num-fg)}
+.num-input{width:100%;height:54px;border-radius:10px;border:1.5px solid var(--line);background:var(--slot);font-family:var(--font-display);font-size:30px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+.time-input{width:84px;height:46px;border-radius:10px;border:1.5px solid var(--line);background:var(--slot);font-size:20px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums}
+.err{color:var(--danger);font-size:14px;min-height:20px;margin:0}
+.rules{font-size:13px;color:var(--muted);margin:0}
+
+/* Fichas */
+.tile{border-radius:10px;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:700;font-variant-numeric:tabular-nums;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+.tile.num{background:var(--num);color:var(--num-fg)}
+.tile.res{background:var(--res);color:#fff}
+.tile.op{background:var(--op);color:var(--op-fg)}
+.tile.used{background:var(--used);color:var(--used-fg);cursor:default}
+.locked .tile{cursor:default}
+.locked .tile.op{opacity:.5}
+.numtiles{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.numtiles .tile{height:58px;font-size:22px}
+.optiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.optiles .tile{height:54px;font-size:28px}
+
+/* Cabecera del juego */
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.big-target{font-family:var(--font-display);font-size:60px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;color:var(--danger)}
+.timer{font-family:var(--font-display);font-size:40px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
+.timer.low{color:var(--danger)}
+.col-r{text-align:right}
+
+/* Ensayos */
+.rows{display:flex;flex-direction:column;gap:8px}
+.row{display:grid;grid-template-columns:1fr 50px 1fr 14px 1fr 38px;gap:6px;align-items:center}
+.slot{height:54px;border-radius:10px;border:1.5px solid var(--line);background:var(--slot);display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer;touch-action:manipulation}
+.slot.filled{background:var(--slot-fill)}
+.slot.closed{background:var(--used);color:var(--used-fg);cursor:default}
+.slot.hover{background:var(--hover);border-color:var(--op)}
+.slot.res-empty{cursor:default;border-style:dashed}
+.row .tile.res{height:54px;font-size:22px}
+.eq{text-align:center;font-family:var(--font-display);font-weight:700;color:var(--muted)}
+.x{height:38px;width:38px;border-radius:50%;border:0;background:transparent;color:var(--muted);font-size:17px;cursor:pointer;touch-action:manipulation}
+
+/* Estado */
+.best{font-weight:600;margin:0}
+.best.ok{color:var(--ok)}
+.msg{margin:0;min-height:22px;font-size:15px;color:var(--muted)}
+.msg.bad{color:var(--danger)}
+.result{font-weight:600;font-size:16px;margin:0}
+.result.ok{color:var(--ok)}
+.result.bad{color:var(--danger)}
+.sol{margin:0;font-family:ui-monospace,Menlo,monospace;font-size:14px;white-space:pre-wrap;overflow-x:auto}
+.ghost{position:fixed;left:0;top:0;z-index:50;pointer-events:none;min-width:64px;height:56px;padding:0 16px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:700;font-size:24px;background:var(--fg);color:var(--bg);box-shadow:0 10px 24px rgba(0,0,0,.35)}
+@media (prefers-reduced-motion: no-preference){.slot,.tile{transition:background .12s}}
+</style>
+
+<div class="app">
+
+<!-- ============ PANTALLA 1: configuración ============ -->
+<section id="setup" class="app">
+  <div>
+    <h1>Cifras</h1>
+    <p class="sub">Calculadora de ensayos para la prueba de cifras</p>
+  </div>
+
+  <div class="panel">
+    <p class="label">1 · Elige 6 números (se pueden repetir)</p>
+    <div class="pick" id="pick"></div>
+    <div class="chosen" id="chosen"></div>
+    <div class="row-flex" style="margin-top:12px">
+      <span class="sub" style="margin:0">Grandes</span>
+      <button class="btn step" id="bigMinus" aria-label="Menos grandes">−</button>
+      <strong id="bigCount" style="min-width:16px;text-align:center;font-variant-numeric:tabular-nums">2</strong>
+      <button class="btn step" id="bigPlus" aria-label="Más grandes">+</button>
+      <span class="grow"></span>
+      <button class="btn" id="rndNums">Al azar</button>
+      <button class="btn" id="clrNums">Limpiar</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <p class="label">2 · Número objetivo (100–999)</p>
+    <div class="row-flex">
+      <input id="targetIn" class="num-input grow" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" aria-label="Número objetivo">
+      <button class="btn" id="rndTarget">Al azar</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <p class="label">3 · Tiempo de ensayo</p>
+    <div class="row-flex">
+      <input id="timeIn" class="time-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="30" autocomplete="off" aria-label="Segundos">
+      <span class="sub" style="margin:0">segundos (por omisión 30)</span>
+    </div>
+  </div>
+
+  <p class="err" id="setupErr" role="alert"></p>
+  <div class="row-flex">
+    <button class="btn" id="rndAll">Todo al azar</button>
+    <button class="btn primary grow" id="startBtn">¡Empezar!</button>
+  </div>
+  <p class="rules">Solo valen resultados enteros positivos: la resta no puede dar 0 y la división debe ser exacta. Cada número o resultado se usa una vez. Puntos: exacto 10, a 5 o menos 7, a 10 o menos 5.</p>
+</section>
+
+<!-- ============ PANTALLA 2: juego ============ -->
+<section id="game" class="app" hidden>
+  <div class="head">
+    <div>
+      <p class="label" style="margin:0 0 4px">Objetivo</p>
+      <div class="big-target" id="target"></div>
+    </div>
+    <div class="col-r">
+      <p class="label" style="margin:0 0 4px">Tiempo</p>
+      <div class="timer" id="timer"></div>
+    </div>
+  </div>
+
+  <div>
+    <p class="label">Números</p>
+    <div class="numtiles" id="numTiles"></div>
+  </div>
+
+  <div>
+    <p class="label">Operaciones</p>
+    <div class="optiles">
+      <div class="tile op" data-drag="o:+" role="button" aria-label="Sumar">+</div>
+      <div class="tile op" data-drag="o:-" role="button" aria-label="Restar">−</div>
+      <div class="tile op" data-drag="o:*" role="button" aria-label="Multiplicar">×</div>
+      <div class="tile op" data-drag="o:/" role="button" aria-label="Dividir">÷</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <p class="label">Ensayos</p>
+    <div class="rows" id="rows"></div>
+  </div>
+
+  <p class="best" id="best"></p>
+  <p class="msg" id="msg"></p>
+  <p class="result" id="result"></p>
+  <div class="row-flex">
+    <button class="btn" id="btnFinish">Terminar ahora</button>
+    <button class="btn" id="btnSol" disabled>Ver solución</button>
+    <button class="btn" id="btnNew">Nueva partida</button>
+  </div>
+  <pre class="sol" id="sol"></pre>
+</section>
+
+</div>
+
+<script>
+/* ---------- utilidades ---------- */
+var SMALL=[1,2,3,4,5,6,7,8,9,10], LARGE=[25,50,100];
+var OPS={'+':'+','-':'−','*':'×','/':'÷'};
+var $=function(id){return document.getElementById(id)};
+function rnd(a){return a[Math.floor(Math.random()*a.length)]}
+function points(d){return d===0?10:d<=5?7:d<=10?5:0}
+
+/* SOLVER-START */
+function solve(nums,target){
+  var best={diff:Infinity,steps:[]}, seen={}, FOUND={};
+  function consider(v,steps){
+    var d=Math.abs(v-target);
+    if(d<best.diff||(d===best.diff&&steps.length<best.steps.length)){best.diff=d;best.steps=steps;}
+    if(d===0)throw FOUND;
+  }
+  function rec(items){
+    var key=items.map(function(i){return i[0]}).sort(function(a,b){return a-b}).join(',');
+    if(seen[key])return; seen[key]=1;
+    var n=items.length;
+    for(var i=0;i<n;i++)for(var j=i+1;j<n;j++){
+      var x=items[i][0],sx=items[i][1],y=items[j][0],sy=items[j][1],t;
+      if(x<y){t=x;x=y;y=t;t=sx;sx=sy;sy=t;}
+      var rest=items.filter(function(_,k){return k!==i&&k!==j});
+      var c=[[x+y,'+']];
+      if(y!==1)c.push([x*y,'×']);
+      if(x!==y)c.push([x-y,'−']);
+      if(y!==1&&x%y===0)c.push([x/y,'÷']);
+      for(var q=0;q<c.length;q++){
+        var r=c[q][0],o=c[q][1];
+        var steps=sx.concat(sy,[x+' '+o+' '+y+' = '+r]);
+        consider(r,steps);
+        if(rest.length)rec(rest.concat([[r,steps]]));
+      }
+    }
+  }
+  try{
+    nums.forEach(function(v){consider(v,[])});
+    rec(nums.map(function(v){return [v,[]]}));
+  }catch(e){if(e!==FOUND)throw e;}
+  return best;
+}
+/* SOLVER-END */
+
+/* ---------- configuración ---------- */
+var chosen=[], bigCount=2;
+
+function buildPick(){
+  var h='';
+  SMALL.concat(LARGE).forEach(function(n){
+    h+='<button type="button" data-n="'+n+'"'+(LARGE.indexOf(n)>=0?' class="big"':'')+'>'+n+'</button>';
+  });
+  $('pick').innerHTML=h;
+}
+function updateSetup(){
+  var h='';
+  for(var i=0;i<6;i++){
+    h+= i<chosen.length
+      ? '<button type="button" class="cslot on" data-i="'+i+'" aria-label="Quitar '+chosen[i]+'">'+chosen[i]+'</button>'
+      : '<div class="cslot">·</div>';
+  }
+  $('chosen').innerHTML=h;
+  var full=chosen.length>=6;
+  Array.prototype.forEach.call($('pick').children,function(b){b.disabled=full});
+  $('bigCount').textContent=bigCount;
+}
+function randomNumbers(){
+  var out=[],i;
+  for(i=0;i<bigCount;i++)out.push(rnd(LARGE));
+  for(i=0;i<6-bigCount;i++)out.push(rnd(SMALL));
+  for(i=out.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=out[i];out[i]=out[j];out[j]=t;}
+  chosen=out; updateSetup();
+}
+function randomTarget(){$('targetIn').value=String(100+Math.floor(Math.random()*900))}
+
+$('pick').addEventListener('click',function(e){
+  var b=e.target.closest('button[data-n]'); if(!b||chosen.length>=6)return;
+  chosen.push(parseInt(b.dataset.n,10)); updateSetup();
+});
+$('chosen').addEventListener('click',function(e){
+  var b=e.target.closest('button[data-i]'); if(!b)return;
+  chosen.splice(parseInt(b.dataset.i,10),1); updateSetup();
+});
+$('bigMinus').onclick=function(){bigCount=Math.max(0,bigCount-1);updateSetup()};
+$('bigPlus').onclick=function(){bigCount=Math.min(6,bigCount+1);updateSetup()};
+$('rndNums').onclick=randomNumbers;
+$('clrNums').onclick=function(){chosen=[];updateSetup()};
+$('rndTarget').onclick=randomTarget;
+$('rndAll').onclick=function(){randomNumbers();randomTarget();$('setupErr').textContent=''};
+$('startBtn').onclick=function(){
+  var err=$('setupErr'), t=parseInt($('targetIn').value,10), s=parseInt($('timeIn').value,10);
+  if(chosen.length!==6){err.textContent='Elige exactamente 6 números.';return}
+  if(!(t>=100&&t<=999)){err.textContent='El objetivo debe tener tres cifras (100–999).';return}
+  if(!(s>=5&&s<=600)){err.textContent='El tiempo debe estar entre 5 y 600 segundos.';return}
+  err.textContent='';
+  newGame(chosen.slice(),t,s);
+};
+
+/* ---------- juego ---------- */
+var G=null;
+function tileById(id){for(var i=0;i<G.tiles.length;i++)if(G.tiles[i].id===id)return G.tiles[i];return null}
+function rowById(id){for(var i=0;i<G.rows.length;i++)if(G.rows[i].id===id)return G.rows[i];return null}
+
+function newGame(numbers,target,seconds){
+  if(G&&G.timer)clearInterval(G.timer);
+  G={numbers:numbers,target:target,remaining:seconds,locked:false,tiles:[],rows:[],uid:1,timer:null,
+     msg:'',bad:false,result:'',resultCls:'',sol:'',solving:false};
+  numbers.forEach(function(v){G.tiles.push({id:G.uid++,value:v,kind:'num',used:false})});
+  addRow();
+  $('setup').hidden=true; $('game').hidden=false;
+  say('Toca una ficha para colocarla, o arrástrala a un hueco.');
+  render();
+  G.timer=setInterval(tick,1000);
+  window.scrollTo(0,0);
+}
+function addRow(){G.rows.push({id:G.uid++,a:null,b:null,op:null,res:null,closed:false,last:null})}
+function say(m,bad){G.msg=m;G.bad=!!bad}
+function bestValue(){
+  var b=null,d=Infinity;
+  G.tiles.forEach(function(t){
+    var x=Math.abs(t.value-G.target);
+    if(x<d||(x===d&&t.value<b)){d=x;b=t.value}
+  });
+  return {v:b,d:d};
+}
+function ensureOpenRow(){
+  if(G.locked)return;
+  if(G.rows.some(function(r){return !r.closed}))return;
+  if(G.tiles.filter(function(t){return !t.used}).length>=2)addRow();
+}
+
+function place(row,key,p){
+  if(G.locked||row.closed)return;
+  if(key==='op'){
+    if(p.type!=='op')return;
+    row.op=p.op;
+  }else{
+    if(p.type!=='tile')return;
+    var t=tileById(p.id); if(!t||t.used)return;
+    var old=row[key]; if(old!=null){tileById(old).used=false}
+    row[key]=t.id; t.used=true;
+  }
+  row.last=key;
+  tryCompute(row);
+  render();
+}
+function clearSlot(row,key){
+  if(G.locked||row.closed||!key)return;
+  if(key==='op')row.op=null;
+  else if(row[key]!=null){tileById(row[key]).used=false;row[key]=null}
+}
+function tryCompute(row){
+  if(row.a==null||row.b==null||!row.op)return;
+  var x=tileById(row.a).value,y=tileById(row.b).value,op=row.op,swap=false,r;
+  if(op==='+')r=x+y;
+  else if(op==='*')r=x*y;
+  else if(op==='-'){
+    if(x===y)return fail(row,'La resta daría 0: solo valen resultados positivos.');
+    if(x<y){swap=true;var t=x;x=y;y=t}
+    r=x-y;
+  }else{
+    if(x<y){swap=true;var u=x;x=y;y=u}
+    if(y===0||x%y!==0)return fail(row,'La división debe ser exacta, sin decimales.');
+    r=x/y;
+  }
+  if(swap){var s=row.a;row.a=row.b;row.b=s}
+  var res={id:G.uid++,value:r,kind:'res',used:false};
+  G.tiles.push(res);
+  row.res=res.id; row.closed=true;
+  say(x+' '+OPS[op]+' '+y+' = '+r);
+  ensureOpenRow();
+  if(r===G.target)endGame('exact');
+}
+function fail(row,m){say(m,true);clearSlot(row,row.last)}
+
+function removeRow(id){
+  var row=rowById(id); if(!row||G.locked)return;
+  if(!row.closed){clearSlot(row,'a');clearSlot(row,'op');clearSlot(row,'b');}
+  else{deleteRow(row);say('')}
+  render();
+}
+function deleteRow(row){
+  if(row.closed&&row.res!=null){
+    var rt=tileById(row.res);
+    if(rt&&rt.used){
+      var dep=null;
+      G.rows.forEach(function(r){if(r.a===row.res||r.b===row.res)dep=r});
+      if(dep)deleteRow(dep);
+    }
+  }
+  [row.a,row.b].forEach(function(id){if(id!=null){var t=tileById(id);if(t)t.used=false}});
+  if(row.res!=null)G.tiles=G.tiles.filter(function(t){return t.id!==row.res});
+  G.rows=G.rows.filter(function(r){return r!==row});
+  ensureOpenRow();
+}
+
+function tick(){
+  if(G.locked)return;
+  G.remaining--;
+  updateTimer();
+  if(G.remaining<=0)endGame('time');
+}
+function updateTimer(){
+  var s=Math.max(G.remaining,0),m=Math.floor(s/60),ss=s%60;
+  var el=$('timer');
+  el.textContent=(m<10?'0':'')+m+':'+(ss<10?'0':'')+ss;
+  el.classList.toggle('low',G.remaining<=10);
+}
+function endGame(reason){
+  if(G.locked)return;
+  G.locked=true; clearInterval(G.timer);
+  var b=bestValue(),pts=points(b.d);
+  if(b.d===0){
+    G.result='¡Exacto! Has conseguido '+G.target+' con '+G.remaining+' s de sobra. Puntos: '+pts;
+    G.resultCls='ok';
+  }else{
+    G.result=(reason==='time'?'¡Se acabó el tiempo! ':'Ensayo terminado. ')+'Mejor aproximación: '+b.v+' (diferencia '+b.d+'). Puntos: '+pts;
+    G.resultCls=pts===0?'bad':'';
+  }
+  say('');
+  render();
+}
+
+function showSolution(){
+  G.solving=true; G.sol='Buscando solución…'; render();
+  setTimeout(function(){
+    var r=solve(G.numbers,G.target),head;
+    if(r.diff===0)head='Solución exacta:';
+    else if(!r.steps.length)head='No hay solución exacta. El número más cercano ya está dado (diferencia '+r.diff+').';
+    else head='No hay solución exacta. Mejor aproximación (diferencia '+r.diff+'):';
+    G.sol=[head].concat(r.steps).join('\n');
+    G.solving=false; render();
+  },40);
+}
+
+function rowHTML(r){
+  var a=r.a!=null?tileById(r.a):null,b=r.b!=null?tileById(r.b):null,cl=r.closed?' closed':'';
+  function slot(k,txt,filled){
+    return '<div class="slot'+(filled?' filled':'')+cl+'" data-slot="'+r.id+':'+k+'">'+txt+'</div>';
+  }
+  var res;
+  if(r.closed){var t=tileById(r.res);res='<div class="tile res'+(t.used?' used':'')+'" data-drag="t:'+t.id+'">'+t.value+'</div>'}
+  else res='<div class="slot res-empty"></div>';
+  return '<div class="row">'+slot('a',a?a.value:'',!!a)+slot('op',r.op?OPS[r.op]:'',!!r.op)+slot('b',b?b.value:'',!!b)+
+    '<span class="eq">=</span>'+res+'<button type="button" class="x" data-del="'+r.id+'" aria-label="Eliminar ensayo">✕</button></div>';
+}
+function render(){
+  if(!G)return;
+  $('target').textContent=G.target;
+  updateTimer();
+  $('numTiles').innerHTML=G.tiles.filter(function(t){return t.kind==='num'}).map(function(t){
+    return '<div class="tile num'+(t.used?' used':'')+'" data-drag="t:'+t.id+'">'+t.value+'</div>';
+  }).join('');
+  $('rows').innerHTML=G.rows.map(rowHTML).join('');
+  var b=bestValue();
+  var be=$('best');
+  be.textContent=b.d===0?'Objetivo conseguido: '+b.v:'Más cercano: '+b.v+' (diferencia '+b.d+')';
+  be.className='best'+(b.d===0?' ok':'');
+  var m=$('msg'); m.textContent=G.msg; m.className='msg'+(G.bad?' bad':'');
+  var rs=$('result'); rs.textContent=G.result; rs.className='result '+G.resultCls;
+  $('game').classList.toggle('locked',G.locked);
+  $('btnFinish').disabled=G.locked;
+  $('btnSol').disabled=!G.locked||G.solving;
+  $('sol').textContent=G.sol;
+}
+
+$('rows').addEventListener('click',function(e){
+  var d=e.target.closest('[data-del]');
+  if(d){removeRow(parseInt(d.dataset.del,10));return}
+  var s=e.target.closest('[data-slot]');
+  if(s&&G&&!G.locked){
+    var p=s.dataset.slot.split(':'),row=rowById(parseInt(p[0],10));
+    if(row&&!row.closed){clearSlot(row,p[1]);render()}
+  }
+});
+$('btnFinish').onclick=function(){endGame('manual')};
+$('btnSol').onclick=showSolution;
+$('btnNew').onclick=function(){
+  if(G&&G.timer)clearInterval(G.timer);
+  G=null; $('game').hidden=true; $('setup').hidden=false;
+};
+
+/* ---------- tocar y arrastrar ---------- */
+var dr=null;
+function parsePayload(s){
+  if(s.indexOf('t:')===0){
+    var t=tileById(parseInt(s.slice(2),10));
+    return t&&!t.used?{type:'tile',id:t.id}:null;
+  }
+  if(s.indexOf('o:')===0)return {type:'op',op:s.slice(2)};
+  return null;
+}
+function autoPlace(p){
+  var row=null;
+  G.rows.forEach(function(r){if(!row&&!r.closed)row=r});
+  if(!row)return;
+  if(p.type==='op')place(row,'op',p);
+  else if(row.a==null)place(row,'a',p);
+  else if(row.b==null)place(row,'b',p);
+}
+function slotAt(x,y,p){
+  var pad=10,found=null;
+  Array.prototype.forEach.call(document.querySelectorAll('#rows .slot[data-slot]:not(.closed)'),function(el){
+    var k=el.dataset.slot.split(':')[1];
+    if((k==='op')!==(p.type==='op'))return;
+    var r=el.getBoundingClientRect();
+    if(!found&&x>=r.left-pad&&x<=r.right+pad&&y>=r.top-pad&&y<=r.bottom+pad)found=el;
+  });
+  return found;
+}
+function clearHover(){
+  if(dr&&dr.hover){dr.hover.classList.remove('hover');dr.hover=null}
+}
+function endDrag(){
+  if(dr&&dr.ghost)dr.ghost.remove();
+  dr=null;
+}
+document.addEventListener('pointerdown',function(e){
+  if(!G||G.locked||dr)return;
+  var el=e.target.closest('[data-drag]'); if(!el)return;
+  var p=parsePayload(el.dataset.drag); if(!p)return;
+  dr={p:p,el:el,x:e.clientX,y:e.clientY,moved:false,ghost:null,hover:null,
+      lift:e.pointerType==='touch'?56:0,id:e.pointerId};
+  try{el.setPointerCapture(e.pointerId)}catch(_){}
+});
+document.addEventListener('pointermove',function(e){
+  if(!dr||e.pointerId!==dr.id)return;
+  if(!dr.moved){
+    if(Math.hypot(e.clientX-dr.x,e.clientY-dr.y)<8)return;
+    dr.moved=true;
+    var g=document.createElement('div');
+    g.className='ghost'; g.textContent=dr.el.textContent;
+    document.body.appendChild(g); dr.ghost=g;
+  }
+  var gx=e.clientX,gy=e.clientY-dr.lift;
+  dr.ghost.style.transform='translate('+(gx-dr.ghost.offsetWidth/2)+'px,'+(gy-dr.ghost.offsetHeight/2)+'px)';
+  var s=slotAt(gx,gy,dr.p);
+  if(s!==dr.hover){clearHover();dr.hover=s;if(s)s.classList.add('hover')}
+});
+document.addEventListener('pointerup',function(e){
+  if(!dr||e.pointerId!==dr.id)return;
+  var d=dr;
+  if(d.moved){
+    var s=slotAt(e.clientX,e.clientY-d.lift,d.p);
+    clearHover(); endDrag();
+    if(s){var q=s.dataset.slot.split(':'),row=rowById(parseInt(q[0],10));if(row)place(row,q[1],d.p)}
+  }else{
+    endDrag(); autoPlace(d.p);
+  }
+});
+document.addEventListener('pointercancel',function(){clearHover();endDrag()});
+document.addEventListener('contextmenu',function(e){if(e.target.closest('.tile'))e.preventDefault()});
+
+/* ---------- arranque: ejemplo ya preparado ---------- */
+buildPick();
+randomNumbers();
+randomTarget();
+</script>
+
+</body></html>
